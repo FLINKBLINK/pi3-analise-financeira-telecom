@@ -16,11 +16,11 @@ class AnalisesTests(unittest.TestCase):
     def test_permutacao_com_colunas_duplicadas(self):
         # Colunas repetidas fazem df["x"] retornar DataFrame, não Series.
         df = pd.DataFrame(
-            [["A", "A", 1, 1], ["A", "A", 2, 2], ["A", "A", 3, 3],
-             ["B", "B", 1, 1], ["B", "B", 2, 2], ["B", "B", 3, 3]],
-            columns=["empresa", "empresa", "x", "x"],
+            [["A", "A", 1, 1, 1], ["A", "A", 2, 2, 2], ["A", "A", 3, 3, 3],
+             ["B", "B", 1, 1, 1], ["B", "B", 2, 2, 2], ["B", "B", 3, 3, 3]],
+            columns=["empresa", "empresa", "x", "x", "y"],
         )
-        resultado = correlacao_permutacao(df, "x", "x", 99)
+        resultado = correlacao_permutacao(df, "x", "y", 99)
         self.assertEqual(resultado["n"], 6)
         self.assertAlmostEqual(resultado["rho"], 1.0)
 
