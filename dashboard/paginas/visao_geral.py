@@ -114,6 +114,85 @@ else:
     for item in itens:
         st.markdown(f"- {item}")
 
+
+# ---------------------------------------------------------------
+# SÍNTESE INTEGRADA DA SPRINT 4
+# ---------------------------------------------------------------
+st.divider()
+st.header("O que os resultados da Sprint 4 mostram")
+st.markdown(
+    "A análise combina rentabilidade, estrutura de capital, intensidade de "
+    "depreciação e geração de caixa. Os destaques abaixo são descritivos e "
+    "acompanham os filtros globais da página."
+)
+ano_sintese = int(df.ano.max())
+recorte_sintese = df[df.ano == ano_sintese].copy()
+if not recorte_sintese.empty:
+    colunas_sintese = st.columns(3)
+    for card, row in zip(colunas_sintese, recorte_sintese.itertuples()):
+        card.markdown(f"**{row.empresa} · {ano_sintese}**")
+        card.metric("Margem líquida", d.fmt_pct(row.margem_liquida))
+        card.metric("Peso do resultado financeiro / EBIT",
+                    d.fmt_pct(row.peso_resultado_financeiro))
+        card.metric("Margem FCO", d.fmt_pct(row.margem_fco))
+
+if len(df.empresa.unique()) > 1 and {"peso_resultado_financeiro", "margem_liquida"}.issubset(df.columns):
+    st.plotly_chart(
+        v.dispersao(df, "peso_resultado_financeiro", "margem_liquida", altura=390),
+        use_container_width=True,
+        key="visao_sprint4_custo_margem",
+    )
+    st.caption(
+        "A dispersão mostra a associação observada entre o peso do resultado "
+        "financeiro e a margem líquida. As linhas conectam os anos de cada empresa; "
+        "não representam causalidade."
+    )
+
+try:
+    from analytics.projecoes import carregar_ipca, corrigir_ipca
+
+    base_real = d.filtrar(painel, empresas, anos)
+    ipca_sintese = carregar_ipca()
+    ano_base_sintese = min(2025, max(ipca_sintese.ano.astype(int)))
+    real_sintese = corrigir_ipca(base_real, ano_base=ano_base_sintese, ipca=ipca_sintese)
+    st.subheader(f"Crescimento do lucro em poder de compra de dezembro/{ano_base_sintese}")
+    linhas_real = []
+    for empresa, grupo in real_sintese.groupby("empresa"):
+        grupo = grupo.sort_values("ano")
+        if len(grupo) < 2:
+            continue
+        inicial, final = grupo.iloc[0], grupo.iloc[-1]
+        crescimento = d.cagr(
+            inicial["lucro_liquido_real"], final["lucro_liquido_real"],
+            int(final.ano - inicial.ano),
+        )
+        linhas_real.append({
+            "Empresa": empresa,
+            "Lucro real inicial (R$ mi)": inicial["lucro_liquido_real"] / 1e6,
+            "Lucro real final (R$ mi)": final["lucro_liquido_real"] / 1e6,
+            "CAGR real": crescimento,
+        })
+    if linhas_real:
+        resumo_real = pd.DataFrame(linhas_real)
+        st.dataframe(
+            resumo_real.style.format({
+                "Lucro real inicial (R$ mi)": lambda x: d.num_br(x, 1),
+                "Lucro real final (R$ mi)": lambda x: d.num_br(x, 1),
+                "CAGR real": lambda x: d.fmt_pct(x),
+            }),
+            hide_index=True, use_container_width=True,
+        )
+except (FileNotFoundError, ValueError, KeyError):
+    st.info("A série IPCA não está disponível para gerar a síntese de valores reais.")
+
+st.info(
+    "Interpretação: margens EBITDA semelhantes não garantem margens líquidas "
+    "semelhantes. A diferença pode surgir abaixo do EBITDA, especialmente pelo "
+    "resultado financeiro e pela depreciação. A geração de caixa é uma dimensão "
+    "complementar: FCO acima do lucro não é, isoladamente, uma regra universal "
+    "de qualidade contábil."
+)
+
 with st.expander("Como ler este painel"):
     st.markdown(
         "- Todos os valores são **nominais** (sem correção pela inflação), em R$ "
