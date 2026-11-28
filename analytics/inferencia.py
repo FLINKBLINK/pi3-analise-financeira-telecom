@@ -42,35 +42,54 @@ def preparar_variaveis(df):
         )
     return base
 
-def _spearman(x, y):
-    rx = pd.Series(x).rank(method="average").to_numpy(dtype=float)
-    ry = pd.Series(y).rank(method="average").to_numpy(dtype=float)
-    if len(rx) < 2 or np.std(rx) == 0 or np.std(ry) == 0:
+def _ranks_por_empresa(df, coluna):
+    """Converte cada série em postos dentro da própria empresa."""
+    ranks = pd.Series(index=df.index, dtype=float)
+    for _, indices in df.groupby("empresa", sort=True).groups.items():
+        ranks.loc[indices] = df.loc[indices, coluna].rank(method="average")
+    return ranks.to_numpy(dtype=float)
+
+
+def _correlacao_pearson(x, y):
+    """Correlação entre postos já calculados."""
+    if len(x) < 2 or np.std(x) == 0 or np.std(y) == 0:
         return np.nan
-    return float(np.corrcoef(rx, ry)[0, 1])
+    return float(np.corrcoef(x, y)[0, 1])
+
 
 def correlacao_permutacao(df, x, y, n_permutations=N_PERMUTATIONS, seed=SEED):
-    """Spearman com permutação de y dentro de cada empresa."""
+    """Spearman estratificado: postos e permutações são calculados por empresa."""
     # Protege também chamadas diretas que não passaram por preparar_variaveis().
     df = df.loc[:, ~df.columns.duplicated(keep="first")].copy()
     required = ["empresa", x, y]
     missing = [c for c in required if c not in df.columns]
     if missing:
         return {"n": 0, "rho": np.nan, "p_valor": np.nan, "erro": missing}
-    s = df[required].replace([np.inf, -np.inf], np.nan).dropna()
+    s = df[required].replace([np.inf, -np.inf], np.nan).dropna().reset_index(drop=True)
     n = len(s)
     if n < 5 or s.empresa.nunique() < 2:
         return {"n": n, "rho": np.nan, "p_valor": np.nan}
-    obs = _spearman(s[x], s[y])
-    grupos = [g[y].to_numpy() for _, g in s.groupby("empresa", sort=True)]
-    xp = s[x].to_numpy()
+
+    rx = _ranks_por_empresa(s, x)
+    ry = _ranks_por_empresa(s, y)
+    obs = _correlacao_pearson(rx, ry)
+    grupos = [
+        np.asarray(list(indices), dtype=int)
+        for indices in s.groupby("empresa", sort=True).groups.values()
+    ]
     rng = np.random.default_rng(seed)
     extremos = 0
     for _ in range(int(n_permutations)):
-        yp = np.concatenate([rng.permutation(g) for g in grupos])
-        extremos += abs(_spearman(xp, yp)) >= abs(obs) - 1e-12
-    return {"n": n, "rho": obs, "p_valor": (extremos + 1) / (n_permutations + 1)}
-
+        yp = ry.copy()
+        for indices in grupos:
+            yp[indices] = rng.permutation(yp[indices])
+        rho_perm = _correlacao_pearson(rx, yp)
+        extremos += abs(rho_perm) >= abs(obs) - 1e-12
+    return {
+        "n": n,
+        "rho": obs,
+        "p_valor": (extremos + 1) / (n_permutations + 1),
+    }
 def teste_sinal_exato(valores):
     """Teste de sinais; normaliza entradas tabulares defensivamente."""
     # Se uma view entregar colunas repetidas, a operação pode produzir um
