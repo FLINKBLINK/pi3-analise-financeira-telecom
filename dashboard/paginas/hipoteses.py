@@ -194,4 +194,52 @@ st.markdown(
     "- **Projeções financeiras:** tendências lineares simples para receita, EBITDA e lucro, com intervalos aproximados e cenários de sensibilidade.\n"
     "- **Valores reais:** correção dos valores nominais pelo IPCA, usando dezembro de 2025 como referência."
 )
+
+
+# ---------------------------------------------------------------
+# LEITURA INTEGRADA DA SPRINT 4
+# ---------------------------------------------------------------
+st.divider()
+st.header("Síntese visual das evidências")
+st.markdown(
+    "A comparação abaixo conecta o peso do resultado financeiro à margem líquida. "
+    "Os pontos são exercícios anuais; as linhas ligam os anos de cada companhia "
+    "e não representam uma relação causal."
+)
+st.plotly_chart(
+    v.dispersao(
+        df, "peso_resultado_financeiro", "margem_liquida",
+        altura=430,
+    ),
+    use_container_width=True,
+    key="sprint4_custo_financeiro_margem",
+)
+st.caption(
+    "A leitura conjunta ajuda a visualizar a diferença estrutural entre as empresas. "
+    "A associação calculada nos testes de Spearman usa postos dentro de cada empresa "
+    "e permutações estratificadas; ela não elimina a dependência temporal."
+)
+
+st.subheader("Comparação da geração de caixa em 2025")
+ano_caixa = min(2025, int(df.ano.max()))
+caixa_ano = df[df.ano == ano_caixa].copy()
+if not caixa_ano.empty:
+    caixa_ano["Margem FCO (%)"] = caixa_ano["margem_fco"] * 100
+    caixa_ano["FCO (R$ mi)"] = caixa_ano["fluxo_caixa_operacional"] / 1e6
+    caixa_ano["Lucro líquido (R$ mi)"] = caixa_ano["lucro_liquido"] / 1e6
+    st.dataframe(
+        caixa_ano[[
+            "empresa", "FCO (R$ mi)", "Lucro líquido (R$ mi)", "Margem FCO (%)"
+        ]].rename(columns={"empresa": "Empresa"}).style.format({
+            "FCO (R$ mi)": lambda x: d.num_br(x, 1),
+            "Lucro líquido (R$ mi)": lambda x: d.num_br(x, 1),
+            "Margem FCO (%)": lambda x: d.num_br(x, 1) + "%",
+        }),
+        hide_index=True, use_container_width=True,
+    )
+st.caption(
+    "O teste H3 avalia a frequência com que o FCO supera o lucro líquido; "
+    "a margem FCO complementa essa leitura ao relacionar o caixa operacional à receita."
+)
+
 st.caption(d.FONTE)
