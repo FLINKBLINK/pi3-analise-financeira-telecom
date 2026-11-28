@@ -24,6 +24,11 @@ class AnalisesTests(unittest.TestCase):
         self.assertEqual(resultado["n"], 6)
         self.assertAlmostEqual(resultado["rho"], 1.0)
 
+    def test_sinal_exato_aceita_dataframe(self):
+        valores = pd.DataFrame({"diferenca": [1, -1, 2], "duplicada": [99, 99, 99]})
+        resultado = teste_sinal_exato(valores)
+        self.assertEqual((resultado["n"], resultado["positivos"], resultado["negativos"]), (3, 2, 1))
+
     def test_sinal_exato(self):
         r=teste_sinal_exato([1,2,3,-1,np.nan])
         self.assertEqual((r["n"],r["positivos"],r["negativos"]),(4,3,1))

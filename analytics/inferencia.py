@@ -72,7 +72,16 @@ def correlacao_permutacao(df, x, y, n_permutations=N_PERMUTATIONS, seed=SEED):
     return {"n": n, "rho": obs, "p_valor": (extremos + 1) / (n_permutations + 1)}
 
 def teste_sinal_exato(valores):
-    s = pd.Series(valores).dropna()
+    """Teste de sinais; normaliza entradas tabulares defensivamente."""
+    # Se uma view entregar colunas repetidas, a operação pode produzir um
+    # DataFrame. Para esta hipótese existe uma única diferença por observação;
+    # mantém-se a primeira coluna, tal como no tratamento dos demais indicadores.
+    if isinstance(valores, pd.DataFrame):
+        if valores.shape[1] == 0:
+            valores = pd.Series(dtype=float)
+        else:
+            valores = valores.iloc[:, 0]
+    s = pd.to_numeric(pd.Series(valores), errors="coerce").dropna()
     positivos, negativos = int((s > 0).sum()), int((s < 0).sum())
     n = positivos + negativos
     if not n:
