@@ -16,8 +16,9 @@ df = d.filtrar(painel, empresas, anos)
 st.title("🔎 Análise descritiva")
 st.markdown(
     "Medidas de posição e dispersão, distribuição e variações de cada variável "
-    "no período e nas empresas selecionadas. Caráter **descritivo**: a análise "
-    "inferencial e as projeções ficam para a Sprint 4."
+    "no período e nas empresas selecionadas. Esta página mantém caráter "
+    "**descritivo**; os testes inferenciais e os cenários de projeção ficam "
+    "nas páginas específicas da Sprint 4."
 )
 
 # ---------------------------------------------------------------
