@@ -89,10 +89,12 @@ else:
             x=x_faixa, y=y_inf, mode="lines", line=dict(width=0),
             showlegend=False, hoverinfo="skip",
         ))
+        rgb = tuple(int(cor[i:i + 2], 16) for i in (1, 3, 5))
         fig.add_trace(go.Scatter(
             x=x_faixa, y=y_sup, mode="lines", line=dict(width=0),
-            fill="tonexty", fillcolor=cor.replace("#", "rgba(") if False else None,
-            opacity=0.14, showlegend=False, hoverinfo="skip",
+            fill="tonexty",
+            fillcolor=f"rgba({rgb[0]}, {rgb[1]}, {rgb[2]}, 0.14)",
+            showlegend=False, hoverinfo="skip",
         ))
         fig.add_trace(go.Scatter(
             x=futuro.ano, y=futuro.previsao / 1e6,
