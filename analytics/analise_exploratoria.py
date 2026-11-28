@@ -72,7 +72,7 @@ def correlacoes(df: pd.DataFrame) -> pd.DataFrame:
                 pair = sample[[x, y]].replace([np.inf, -np.inf], np.nan).dropna()
                 n = len(pair)
                 pearson = pair[x].corr(pair[y], method="pearson") if n >= 3 else np.nan
-                spearman = pair[x].corr(pair[y], method="spearman") if n >= 3 else np.nan
+                spearman = pair[x].rank(method="average").corr(\n                    pair[y].rank(method="average"), method="pearson"\n                ) if n >= 3 else np.nan
                 rows.append({
                     "recorte": scope, "variavel_x": x, "variavel_y": y,
                     "n": n, "pearson": pearson, "spearman": spearman,
