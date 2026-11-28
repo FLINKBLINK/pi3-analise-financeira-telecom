@@ -1,86 +1,74 @@
 # -*- coding: utf-8 -*-
-"""Análises inferenciais adicionais para as DFP consolidadas do projeto."""
+"""Testes exploratórios das hipóteses H1–H3 com a base DFP consolidada."""
 from __future__ import annotations
-import math, sqlite3
-from pathlib import Path
+import math
 import numpy as np
 import pandas as pd
 
-ROOT=Path(__file__).resolve().parents[1]
-DB=ROOT/"database"/"telecom.db"
-SEED=20261128
-N_PERMUTATIONS=9999
+SEED = 20261128
+N_PERMUTATIONS = 9999
 
-def carregar_base(db_path: Path=DB):
-    if not db_path.exists(): raise FileNotFoundError(f"Banco não encontrado: {db_path}")
-    with sqlite3.connect(f"file:{db_path.resolve()}?mode=ro",uri=True) as con:
-        df=pd.read_sql_query("""SELECT b.empresa,b.ano,b.receita_liquida,b.lucro_liquido,
-        b.ebitda,b.depreciacao_amortizacao,b.resultado_operacional,b.resultado_financeiro,
-        b.ativo_total,b.patrimonio_liquido,b.fluxo_caixa_operacional,b.fluxo_caixa_investimento,
-        i.margem_liquida,i.margem_ebitda,i.margem_fco,i.endividamento_geral,
-        i.depreciacao_receita FROM vw_base_analitica b JOIN vw_indicadores i
-        USING(empresa,ano) ORDER BY b.empresa,b.ano""",con)
-    if df.empty: raise RuntimeError("Views analíticas sem observações.")
-    return derivar_variaveis(df)
-
-def derivar_variaveis(df):
-    d=df.copy().sort_values(["empresa","ano"])
-    d["intensidade_investimento"]=d.fluxo_caixa_investimento.abs()/d.receita_liquida.abs()
-    d["crescimento_receita"]=d.groupby("empresa").receita_liquida.pct_change(fill_method=None)
-    d["crescimento_receita_futuro"]=d.groupby("empresa").crescimento_receita.shift(-1)
-    d["variacao_margem_ebitda"]=d.groupby("empresa").margem_ebitda.diff()
-    d["variacao_crescimento_receita"]=d.groupby("empresa").crescimento_receita.diff()
-    d["excesso_fco_lucro"]=d.fluxo_caixa_operacional-d.lucro_liquido
-    return d.replace([np.inf,-np.inf],np.nan)
-
-def _spearman(x,y):
-    """Correlação de Spearman sem depender do SciPy."""
-    rx=pd.Series(x).rank(method="average").to_numpy(dtype=float)
-    ry=pd.Series(y).rank(method="average").to_numpy(dtype=float)
-    if len(rx)<2 or np.std(rx)==0 or np.std(ry)==0:
+def _spearman(x, y):
+    rx = pd.Series(x).rank(method="average").to_numpy(dtype=float)
+    ry = pd.Series(y).rank(method="average").to_numpy(dtype=float)
+    if len(rx) < 2 or np.std(rx) == 0 or np.std(ry) == 0:
         return np.nan
-    return float(np.corrcoef(rx,ry)[0,1])
+    return float(np.corrcoef(rx, ry)[0, 1])
 
-def correlacao_permutacao(df,x,y,n_permutations=N_PERMUTATIONS,seed=SEED):
-    s=df[["empresa",x,y]].dropna()
-    s=s[np.isfinite(s[x])&np.isfinite(s[y])]
-    n=len(s)
-    if n<5 or s.empresa.nunique()<2: return {"n":n,"rho":np.nan,"p_valor":np.nan}
-    obs=_spearman(s[x].to_numpy(),s[y].to_numpy())
-    groups=[g[y].to_numpy() for _,g in s.groupby("empresa",sort=True)]
-    xp=s[x].to_numpy()
-    rng=np.random.default_rng(seed); extreme=0
-    for _ in range(n_permutations):
-        yp=np.concatenate([rng.permutation(g) for g in groups])
-        stat=_spearman(xp,yp)
-        extreme += abs(stat)>=abs(obs)-1e-12
-    return {"n":n,"rho":obs,"p_valor":(extreme+1)/(n_permutations+1)}
+def correlacao_permutacao(df, x, y, n_permutations=N_PERMUTATIONS, seed=SEED):
+    """Spearman com permutação de y dentro de cada empresa."""
+    s = df[["empresa", x, y]].replace([np.inf, -np.inf], np.nan).dropna()
+    n = len(s)
+    if n < 5 or s.empresa.nunique() < 2:
+        return {"n": n, "rho": np.nan, "p_valor": np.nan}
+    obs = _spearman(s[x], s[y])
+    grupos = [g[y].to_numpy() for _, g in s.groupby("empresa", sort=True)]
+    xp = s[x].to_numpy()
+    rng = np.random.default_rng(seed)
+    extremos = 0
+    for _ in range(int(n_permutations)):
+        yp = np.concatenate([rng.permutation(g) for g in grupos])
+        extremos += abs(_spearman(xp, yp)) >= abs(obs) - 1e-12
+    return {"n": n, "rho": obs, "p_valor": (extremos + 1) / (n_permutations + 1)}
 
 def teste_sinal_exato(valores):
-    s=pd.Series(valores).dropna()
-    pos=int((s>0).sum()); neg=int((s<0).sum()); n=pos+neg
-    if not n:return {"n":0,"positivos":0,"negativos":0,"p_valor":np.nan}
-    k=min(pos,neg)
-    p=min(1.,2*sum(math.comb(n,j) for j in range(k+1))/(2**n))
-    return {"n":n,"positivos":pos,"negativos":neg,"p_valor":p}
+    s = pd.Series(valores).dropna()
+    positivos, negativos = int((s > 0).sum()), int((s < 0).sum())
+    n = positivos + negativos
+    if not n:
+        p = np.nan
+    else:
+        k = min(positivos, negativos)
+        p = min(1.0, 2 * sum(math.comb(n, j) for j in range(k + 1)) / (2 ** n))
+    return {"n": n, "positivos": positivos, "negativos": negativos, "p_valor": p}
 
-def executar_hipoteses(df,n_permutations=N_PERMUTATIONS):
-    specs=[
-    ("H4","Investimento hoje, crescimento amanhã","intensidade_investimento","crescimento_receita_futuro","Positiva","Intensidade do fluxo de investimento no exercício associada ao crescimento da receita no exercício seguinte."),
-    ("H5","O peso da infraestrutura no lucro","depreciacao_receita","margem_liquida","Negativa","Maior depreciação relativa à receita associada a menor margem líquida."),
-    ("H6","Lucro contábil vira caixa?","lucro_liquido","fluxo_caixa_operacional","Positiva","Associação entre lucro líquido e fluxo de caixa operacional."),
-    ("H7","Crescimento com ganho de escala","variacao_crescimento_receita","variacao_margem_ebitda","Positiva","Aceleração do crescimento da receita associada à expansão da margem EBITDA.")]
-    rows=[]
-    for h,t,x,y,direcao,desc in specs:
-        r=correlacao_permutacao(df,x,y,n_permutations)
-        rows.append({"hipotese":h,"titulo":t,"variaveis":f"{x} × {y}","n":r["n"],
-        "spearman":r["rho"],"p_valor_permutacao":r["p_valor"],
-        "direcao_esperada":direcao,"permutacoes":n_permutations,"descricao":desc})
-    return pd.DataFrame(rows)
-
-def resumo_h6(df):
-    r=teste_sinal_exato(df.excesso_fco_lucro)
-    s=df.excesso_fco_lucro.dropna()
-    r["mediana_fco_menos_lucro"]=float(s.median()) if len(s) else np.nan
-    r["media_fco_menos_lucro"]=float(s.mean()) if len(s) else np.nan
-    return r
+def executar_hipoteses(df, n_permutations=N_PERMUTATIONS):
+    """Operacionaliza as hipóteses já definidas na página de pesquisa."""
+    base = df.copy()
+    if "divida_liquida_ebitda" not in base and {"divida_liquida", "ebitda"}.issubset(base):
+        base["divida_liquida_ebitda"] = base["divida_liquida"] / base["ebitda"].replace(0, np.nan)
+    specs = [
+        ("H1", "Alavancagem × peso do resultado financeiro", "divida_liquida_ebitda", "peso_resultado_financeiro",
+         "Positiva", "Maior alavancagem associada a maior peso do resultado financeiro."),
+        ("H1", "Peso do resultado financeiro × margem líquida", "peso_resultado_financeiro", "margem_liquida",
+         "Negativa", "Maior consumo do EBIT pelo resultado financeiro associado a menor margem líquida."),
+        ("H2", "Depreciação/receita × margem líquida", "depreciacao_receita", "margem_liquida",
+         "Negativa", "Maior intensidade de depreciação e amortização associada a menor margem líquida."),
+    ]
+    rows = []
+    for h, titulo, x, y, direcao, descricao in specs:
+        if x not in base or y not in base:
+            r = {"n": 0, "rho": np.nan, "p_valor": np.nan}
+        else:
+            r = correlacao_permutacao(base, x, y, n_permutations)
+        rows.append({"hipotese": h, "relacao": titulo, "x": x, "y": y,
+                     "n": r["n"], "spearman": r["rho"], "p_valor": r["p_valor"],
+                     "direcao_esperada": direcao, "descricao": descricao})
+    base["diferenca_fco_lucro"] = base["fluxo_caixa_operacional"] - base["lucro_liquido"]
+    h3 = teste_sinal_exato(base["diferenca_fco_lucro"])
+    rows.append({"hipotese": "H3", "relacao": "FCO − lucro líquido (teste exato dos sinais)",
+                 "x": "fluxo_caixa_operacional", "y": "lucro_liquido", "n": h3["n"],
+                 "spearman": np.nan, "p_valor": h3["p_valor"],
+                 "direcao_esperada": "FCO acima do lucro", "descricao":
+                 f"FCO acima em {h3['positivos']} observações e abaixo em {h3['negativos']}."})
+    return pd.DataFrame(rows), h3
