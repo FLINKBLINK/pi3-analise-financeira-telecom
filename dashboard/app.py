@@ -41,6 +41,8 @@ paginas = {
                 icon="🔎", url_path="analise-descritiva"),
         st.Page(str(PASTA / "hipoteses.py"), title="Hipóteses da pesquisa",
                 icon="🧪", url_path="hipoteses"),
+        st.Page(str(PASTA / "analise_sprint4.py"), title="Análises Sprint 4",
+                icon="🔬", url_path="analises-sprint4"),
     ],
     "Sobre os dados": [
         st.Page(str(PASTA / "dados_metodologia.py"), title="Dados e metodologia",
