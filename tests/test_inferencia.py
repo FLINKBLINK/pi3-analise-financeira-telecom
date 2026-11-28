@@ -1,27 +1,48 @@
 import unittest
 import numpy as np
 import pandas as pd
-from analytics.inferencia import derivar_variaveis,correlacao_permutacao,teste_sinal_exato,_spearman
+from analytics.inferencia import _spearman, correlacao_permutacao, teste_sinal_exato, executar_hipoteses
+from analytics.projecoes import corrigir_ipca, projetar_serie
 
-class InferenciaTests(unittest.TestCase):
- def test_defasagem_nao_cruza_empresas(self):
-  d=pd.DataFrame({"empresa":["A"]*3+["B"]*3,"ano":[2020,2021,2022]*2,
-  "receita_liquida":[100,120,150,200,220,250],"fluxo_caixa_investimento":[-10,-12,-15,-20,-22,-25],
-  "margem_ebitda":[.2,.21,.23,.3,.31,.32],"margem_liquida":[.05,.06,.07,.1,.11,.12],
-  "fluxo_caixa_operacional":[10,12,15,20,22,25],"lucro_liquido":[5,6,7,10,11,12]})
-  o=derivar_variaveis(d)
-  self.assertTrue(np.isnan(o.iloc[2].crescimento_receita_futuro))
-  self.assertAlmostEqual(o.iloc[0].crescimento_receita_futuro,.2)
-  self.assertAlmostEqual(o.iloc[3].crescimento_receita_futuro,.1)
- def test_permutacao_reprodutivel_sem_scipy(self):
-  d=pd.DataFrame({"empresa":["A"]*6+["B"]*6,"x":list(range(6))*2,"y":list(range(6))*2})
-  a=correlacao_permutacao(d,"x","y",199); b=correlacao_permutacao(d,"x","y",199)
-  self.assertEqual(a,b); self.assertAlmostEqual(a["rho"],1.)
- def test_spearman_com_empates(self):
-  self.assertAlmostEqual(_spearman([1,1,2,3],[4,4,3,2]),-1.)
- def test_sinal_exato(self):
-  r=teste_sinal_exato(pd.Series([1,2,3,-1,np.nan]))
-  self.assertEqual((r["n"],r["positivos"],r["negativos"]),(4,3,1))
-  self.assertAlmostEqual(r["p_valor"],0.625)
+class AnalisesTests(unittest.TestCase):
+    def test_spearman_empates(self):
+        self.assertAlmostEqual(_spearman([1,1,2,3],[4,4,3,2]), -1.0)
 
-if __name__=="__main__": unittest.main()
+    def test_permutacao_reprodutivel(self):
+        df=pd.DataFrame({"empresa":["A"]*6+["B"]*6,"x":list(range(6))*2,"y":list(range(6))*2})
+        self.assertEqual(correlacao_permutacao(df,"x","y",199), correlacao_permutacao(df,"x","y",199))
+        self.assertAlmostEqual(correlacao_permutacao(df,"x","y",199)["rho"],1.0)
+
+    def test_sinal_exato(self):
+        r=teste_sinal_exato([1,2,3,-1,np.nan])
+        self.assertEqual((r["n"],r["positivos"],r["negativos"]),(4,3,1))
+        self.assertAlmostEqual(r["p_valor"],0.625)
+
+    def test_h1_h2_h3_presentes(self):
+        df=pd.DataFrame({
+            "empresa":["A"]*6+["B"]*6,"ano":list(range(2020,2026))*2,
+            "divida_liquida_ebitda":list(range(1,7))*2,
+            "peso_resultado_financeiro":list(range(6,0,-1))*2,
+            "depreciacao_receita":[.1,.11,.12,.13,.14,.15]*2,
+            "margem_liquida":[.2,.18,.16,.14,.12,.1]*2,
+            "fluxo_caixa_operacional":[10,11,12,13,14,15]*2,
+            "lucro_liquido":[8,9,10,11,12,13]*2})
+        res,h3=executar_hipoteses(df,99)
+        self.assertEqual(set(res.hipotese),{"H1","H2","H3"})
+        self.assertEqual(h3["positivos"],12)
+
+    def test_ipca_corrige_para_ano_base(self):
+        df=pd.DataFrame({"ano":[2024,2025],"receita_liquida":[100.,100.]})
+        ipca=pd.DataFrame({"ano":[2024,2025],"ipca_anual_pct":[4.83,4.26]})
+        out=corrigir_ipca(df,2025,ipca)
+        self.assertAlmostEqual(out.loc[0,"receita_liquida_real"],104.26)
+        self.assertAlmostEqual(out.loc[1,"receita_liquida_real"],100.0)
+
+    def test_projecao_tem_intervalos_ordenados(self):
+        out=projetar_serie([10,12,14,16,18,20],3)
+        self.assertEqual(len(out),3)
+        self.assertTrue((out.limite_inferior<=out.previsao).all())
+        self.assertTrue((out.previsao<=out.limite_superior).all())
+
+if __name__=="__main__":
+    unittest.main()

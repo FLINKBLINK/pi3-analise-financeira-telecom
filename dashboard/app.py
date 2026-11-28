@@ -43,8 +43,10 @@ paginas = {
                 icon="🧪", url_path="hipoteses"),
         st.Page(str(PASTA / "analise_sprint4.py"), title="Análise de correlação",
                 icon="🔗", url_path="analise-correlacao"),
-        st.Page(str(PASTA / "analise_inferencial.py"), title="Análise inferencial",
-                icon="📐", url_path="analise-inferencial"),
+        st.Page(str(PASTA / "analise_inferencial.py"), title="Testes das hipóteses",
+                icon="📐", url_path="testes-hipoteses"),
+        st.Page(str(PASTA / "projecoes.py"), title="Projeções e valores reais",
+                icon="💹", url_path="projecoes-valores-reais"),
     ],
     "Sobre os dados": [
         st.Page(str(PASTA / "dados_metodologia.py"), title="Dados e metodologia",

@@ -188,13 +188,10 @@ for a in sub.drop_duplicates(subset=["empresa", "ano", "tipo"]).itertuples():
     st.caption(f"⚠️ {a.empresa} {a.ano}: {a.motivo}")
 
 # ---------------------------------------------------------------
-st.header("Próximos passos (Sprint 4)")
+st.header("Etapas quantitativas da pesquisa")
 st.markdown(
-    "- Testar estatisticamente as relações sugeridas aqui (ex.: correlação e "
-    "regressão em painel entre endividamento, resultado financeiro e margem "
-    "líquida), considerando o tamanho pequeno da amostra.\n"
-    "- Projetar receita, EBITDA e lucro a partir das séries históricas, com "
-    "intervalos de confiança e análise de sensibilidade.\n"
-    "- Avaliar a correção pela inflação (IPCA) para comparar valores reais."
+    "- **Testes das hipóteses:** associações de Spearman com permutação por empresa e teste exato de sinais para FCO versus lucro.\n"
+    "- **Projeções financeiras:** tendências lineares simples para receita, EBITDA e lucro, com intervalos aproximados e cenários de sensibilidade.\n"
+    "- **Valores reais:** correção dos valores nominais pelo IPCA, usando dezembro de 2025 como referência."
 )
 st.caption(d.FONTE)
