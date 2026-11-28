@@ -2,7 +2,7 @@ name: Validar análises financeiras
 
 on:
   push:
-    branches: ["main", "sprint-4/**"]
+    branches: ["main", "analises/**", "sprint-4/**"]
   pull_request:
     branches: ["main"]
 
