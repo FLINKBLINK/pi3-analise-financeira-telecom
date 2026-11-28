@@ -52,8 +52,13 @@ rotulos = {"H1": "Endividamento e resultado financeiro", "H2": "Intensidade de c
 exib = resultados.copy()
 exib["Hipótese"] = exib.hipotese.map(rotulos)
 exib = exib.rename(columns={"relacao":"Relação testada","n":"n","spearman":"ρ de Spearman","p_valor":"p-valor","direcao_esperada":"Direção esperada"})
-exib["p-valor"] = exib["p-valor"].map(
-    lambda valor: f"{valor:.2e}" if pd.notna(valor) else "—"
+exib["p-valor"] = exib.apply(
+    lambda linha: (
+        f'{linha["p-valor"]:.8f}'.replace(".", ",")
+        if linha["hipotese"] == "H3" and pd.notna(linha["p-valor"])
+        else f'{linha["p-valor"]:.2e}' if pd.notna(linha["p-valor"]) else "—"
+    ),
+    axis=1,
 )
 st.dataframe(
     exib[["Hipótese","Relação testada","n","ρ de Spearman","p-valor","Direção esperada"]].round(4),
