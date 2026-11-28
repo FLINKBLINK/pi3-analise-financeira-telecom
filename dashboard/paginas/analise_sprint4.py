@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Resultados exploratórios da Sprint 4, sem alterar as páginas existentes."""
+"""Análises de correlação entre os indicadores financeiros das operadoras."""
 import sys
 from pathlib import Path
 
@@ -15,7 +15,7 @@ from analytics.analise_exploratoria import (  # noqa: E402
     LABELS, VARIABLES, carregar_base, correlacoes, diagnostico_amostra,
 )
 
-st.title("🧪 Sprint 4 · Análises exploratórias")
+st.title("🔗 Análise de correlação")
 st.markdown(
     "Associações entre indicadores financeiros das três operadoras, calculadas "
     "exclusivamente com as DFP consolidadas já utilizadas no projeto (2020–2025)."
@@ -77,7 +77,7 @@ st.dataframe(
 st.download_button(
     "Baixar correlações (CSV)",
     data=corr.to_csv(index=False, sep=";", decimal=",").encode("utf-8-sig"),
-    file_name="correlacoes_sprint4.csv", mime="text/csv",
+    file_name="correlacoes_indicadores.csv", mime="text/csv",
 )
 
 st.subheader("2. Diagnóstico da amostra")
