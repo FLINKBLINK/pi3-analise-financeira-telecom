@@ -7,8 +7,13 @@ import plotly.express as px
 import streamlit as st
 
 ROOT = Path(__file__).resolve().parents[2]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+# Streamlit Cloud pode manter a raiz do repositório no fim de sys.path.
+# Nesse caso, um pacote externo chamado "analytics" pode ganhar prioridade.
+# Coloca a raiz explicitamente na primeira posição antes do import local.
+root_str = str(ROOT)
+if root_str in sys.path:
+    sys.path.remove(root_str)
+sys.path.insert(0, root_str)
 import dados as d
 from analytics.inferencia import executar_hipoteses
 
