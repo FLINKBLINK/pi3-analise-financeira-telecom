@@ -21,6 +21,9 @@ st.caption(f"{len(base)} observações · {len(empresas)} empresas · {anos[0]}�
 st.warning("A amostra é pequena (até 18 observações e seis anos por empresa). Os testes são exploratórios: não demonstram causalidade, e os p-valores não devem ser interpretados como evidência confirmatória.")
 nperm = st.select_slider("Permutações para os testes de Spearman", options=[999, 4999, 9999], value=4999)
 resultados, h3 = executar_hipoteses(base, nperm)
+if "erro" in resultados.columns and resultados["erro"].fillna("").ne("").any():
+    faltantes = sorted({c for item in resultados["erro"].dropna() for c in item.split(", ") if c})
+    st.warning("Alguns testes não puderam ser calculados porque faltam colunas na base: " + ", ".join(faltantes) + ". Confira a versão do banco `database/telecom.db` e execute novamente o pipeline ETL se necessário.")
 st.subheader("H1 · Estrutura de endividamento")
 st.write("A hipótese propõe que a alavancagem aumenta o peso do resultado financeiro e que esse peso comprime a margem líquida.")
 st.subheader("H2 · Intensidade de capital")

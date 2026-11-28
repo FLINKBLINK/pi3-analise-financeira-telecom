@@ -8,6 +8,39 @@ import pandas as pd
 SEED = 20261128
 N_PERMUTATIONS = 9999
 
+def preparar_variaveis(df):
+    """Garante os indicadores usados nos testes, calculando-os da camada financeira."""
+    base = df.copy()
+    # Algumas versões/views do banco podem entregar somente as contas financeiras.
+    derivadas = {
+        "margem_liquida": ("lucro_liquido", "receita_liquida"),
+        "divida_liquida_ebitda": ("divida_liquida", "ebitda"),
+        "depreciacao_receita": ("depreciacao_amortizacao", "receita_liquida"),
+    }
+    for destino, (num, den) in derivadas.items():
+        if destino not in base.columns and {num, den}.issubset(base.columns):
+            denominador = pd.to_numeric(base[den], errors="coerce").replace(0, np.nan)
+            base[destino] = pd.to_numeric(base[num], errors="coerce") / denominador
+
+    if "peso_resultado_financeiro" not in base.columns and {
+        "resultado_financeiro", "resultado_operacional"
+    }.issubset(base.columns):
+        ebit = pd.to_numeric(base["resultado_operacional"], errors="coerce")
+        base["peso_resultado_financeiro"] = (
+            -pd.to_numeric(base["resultado_financeiro"], errors="coerce")
+            / ebit.where(ebit > 0)
+        )
+
+    if "divida_liquida_ebitda" not in base.columns and {
+        "divida_liquida", "ebitda"
+    }.issubset(base.columns):
+        ebitda = pd.to_numeric(base["ebitda"], errors="coerce")
+        base["divida_liquida_ebitda"] = (
+            pd.to_numeric(base["divida_liquida"], errors="coerce")
+            / ebitda.where(ebitda > 0)
+        )
+    return base
+
 def _spearman(x, y):
     rx = pd.Series(x).rank(method="average").to_numpy(dtype=float)
     ry = pd.Series(y).rank(method="average").to_numpy(dtype=float)
@@ -17,7 +50,11 @@ def _spearman(x, y):
 
 def correlacao_permutacao(df, x, y, n_permutations=N_PERMUTATIONS, seed=SEED):
     """Spearman com permutação de y dentro de cada empresa."""
-    s = df[["empresa", x, y]].replace([np.inf, -np.inf], np.nan).dropna()
+    required = ["empresa", x, y]
+    missing = [c for c in required if c not in df.columns]
+    if missing:
+        return {"n": 0, "rho": np.nan, "p_valor": np.nan, "erro": missing}
+    s = df[required].replace([np.inf, -np.inf], np.nan).dropna()
     n = len(s)
     if n < 5 or s.empresa.nunique() < 2:
         return {"n": n, "rho": np.nan, "p_valor": np.nan}
@@ -43,10 +80,8 @@ def teste_sinal_exato(valores):
     return {"n": n, "positivos": positivos, "negativos": negativos, "p_valor": p}
 
 def executar_hipoteses(df, n_permutations=N_PERMUTATIONS):
-    """Operacionaliza as hipóteses já definidas na página de pesquisa."""
-    base = df.copy()
-    if "divida_liquida_ebitda" not in base and {"divida_liquida", "ebitda"}.issubset(base):
-        base["divida_liquida_ebitda"] = base["divida_liquida"] / base["ebitda"].replace(0, np.nan)
+    """Operacionaliza as hipóteses H1, H2 e H3."""
+    base = preparar_variaveis(df)
     specs = [
         ("H1", "Alavancagem × peso do resultado financeiro", "divida_liquida_ebitda", "peso_resultado_financeiro",
          "Positiva", "Maior alavancagem associada a maior peso do resultado financeiro."),
@@ -57,18 +92,21 @@ def executar_hipoteses(df, n_permutations=N_PERMUTATIONS):
     ]
     rows = []
     for h, titulo, x, y, direcao, descricao in specs:
-        if x not in base or y not in base:
-            r = {"n": 0, "rho": np.nan, "p_valor": np.nan}
-        else:
-            r = correlacao_permutacao(base, x, y, n_permutations)
+        r = correlacao_permutacao(base, x, y, n_permutations)
+        erro = ", ".join(r.get("erro", []))
         rows.append({"hipotese": h, "relacao": titulo, "x": x, "y": y,
                      "n": r["n"], "spearman": r["rho"], "p_valor": r["p_valor"],
-                     "direcao_esperada": direcao, "descricao": descricao})
-    base["diferenca_fco_lucro"] = base["fluxo_caixa_operacional"] - base["lucro_liquido"]
-    h3 = teste_sinal_exato(base["diferenca_fco_lucro"])
+                     "direcao_esperada": direcao, "descricao": descricao, "erro": erro})
+    if {"fluxo_caixa_operacional", "lucro_liquido"}.issubset(base.columns):
+        diferenca = (pd.to_numeric(base["fluxo_caixa_operacional"], errors="coerce")
+                     - pd.to_numeric(base["lucro_liquido"], errors="coerce"))
+        h3 = teste_sinal_exato(diferenca)
+    else:
+        h3 = {"n": 0, "positivos": 0, "negativos": 0, "p_valor": np.nan}
     rows.append({"hipotese": "H3", "relacao": "FCO − lucro líquido (teste exato dos sinais)",
                  "x": "fluxo_caixa_operacional", "y": "lucro_liquido", "n": h3["n"],
                  "spearman": np.nan, "p_valor": h3["p_valor"],
-                 "direcao_esperada": "FCO acima do lucro", "descricao":
-                 f"FCO acima em {h3['positivos']} observações e abaixo em {h3['negativos']}."})
+                 "direcao_esperada": "FCO acima do lucro",
+                 "descricao": f"FCO acima em {h3['positivos']} observações e abaixo em {h3['negativos']}.",
+                 "erro": ""})
     return pd.DataFrame(rows), h3
