@@ -52,14 +52,14 @@ rotulos = {"H1": "Endividamento e resultado financeiro", "H2": "Intensidade de c
 exib = resultados.copy()
 exib["Hipótese"] = exib.hipotese.map(rotulos)
 exib = exib.rename(columns={"relacao":"Relação testada","n":"n","spearman":"ρ de Spearman","p_valor":"p-valor","direcao_esperada":"Direção esperada"})
-exib["p-valor"] = exib.apply(
-    lambda linha: (
-        f'{linha["p-valor"]:.8f}'.replace(".", ",")
-        if linha["hipotese"] == "H3" and pd.notna(linha["p-valor"])
-        else f'{linha["p-valor"]:.2e}' if pd.notna(linha["p-valor"]) else "—"
-    ),
-    axis=1,
-)
+def formatar_p_valor(valor):
+    """Exibe p-valores em decimal com vírgula, sem notação científica."""
+    if pd.isna(valor):
+        return "—"
+    return f"{valor:.10f}".rstrip("0").rstrip(".").replace(".", ",")
+
+
+exib["p-valor"] = exib["p-valor"].map(formatar_p_valor)
 st.dataframe(
     exib[["Hipótese","Relação testada","n","ρ de Spearman","p-valor","Direção esperada"]].round(4),
     hide_index=True, use_container_width=True
@@ -71,7 +71,7 @@ st.plotly_chart(fig, use_container_width=True)
 a,b,c = st.columns(3)
 a.metric("Anos válidos no teste H3", h3["n"])
 b.metric("FCO acima do lucro", h3["positivos"])
-c.metric("p-valor exato H3", f'{h3["p_valor"]:.8f}'.replace(".", ",") if pd.notna(h3["p_valor"]) else "—")
+c.metric("p-valor exato H3", formatar_p_valor(h3["p_valor"]))
 st.caption("O Spearman é calculado com postos dentro de cada empresa, e as permutações preservam os grupos. Isso avalia associação relativa dentro das companhias, mas não elimina a dependência temporal. O teste de sinais ignora empates. p-valores de permutação são estimativas Monte Carlo; H3 usa cálculo exato.")
 st.download_button("Baixar resultados (CSV)", resultados.to_csv(index=False, sep=";", decimal=",").encode("utf-8-sig"), "testes_hipoteses_h1_h3.csv", "text/csv")
 st.caption(d.FONTE)
