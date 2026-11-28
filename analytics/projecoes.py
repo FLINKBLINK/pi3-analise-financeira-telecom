@@ -55,8 +55,10 @@ def projetar_serie(serie, horizonte=3, nivel=0.95):
     s_err = float(np.sqrt(np.sum(resid ** 2) / max(n - 2, 1)))
     xbar = anos.mean()
     ssx = np.sum((anos - xbar) ** 2)
-    # Aproximação normal 1,96 para 95%; deliberadamente conservadora e simples.
-    z = 1.96 if nivel >= .95 else 1.645
+    # Quantis t de Student para 95% (gl baixos).
+    quantis_t_95 = {2: 4.303, 3: 3.182, 4: 2.776, 5: 2.571, 6: 2.447, 7: 2.365, 8: 2.306, 9: 2.262, 10: 2.228}
+    gl = max(n - 2, 1)
+    z = quantis_t_95.get(gl, 1.96) if nivel >= .95 else 1.645
     rows = []
     for passo in range(1, horizonte + 1):
         x = n - 1 + passo
