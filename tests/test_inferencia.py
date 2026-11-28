@@ -54,6 +54,13 @@ class AnalisesTests(unittest.TestCase):
         self.assertAlmostEqual(out.loc[0,"receita_liquida_real"],104.26)
         self.assertAlmostEqual(out.loc[1,"receita_liquida_real"],100.0)
 
+    def test_ipca_ano_base_anterior_ao_dado(self):
+        df = pd.DataFrame({"ano": [2024, 2025], "receita_liquida": [100.0, 100.0]})
+        ipca = pd.DataFrame({"ano": [2024, 2025], "ipca_anual_pct": [4.83, 4.26]})
+        out = corrigir_ipca(df, 2024, ipca)
+        self.assertAlmostEqual(out.loc[0, "receita_liquida_real"], 100.0)
+        self.assertAlmostEqual(out.loc[1, "receita_liquida_real"], 100.0 / 1.0426)
+
     def test_projecao_tem_intervalos_ordenados(self):
         out=projetar_serie([10,12,14,16,18,20],3)
         self.assertEqual(len(out),3)
