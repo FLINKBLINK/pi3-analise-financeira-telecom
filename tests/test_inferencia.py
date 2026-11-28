@@ -13,6 +13,17 @@ class AnalisesTests(unittest.TestCase):
         self.assertEqual(correlacao_permutacao(df,"x","y",199), correlacao_permutacao(df,"x","y",199))
         self.assertAlmostEqual(correlacao_permutacao(df,"x","y",199)["rho"],1.0)
 
+    def test_permutacao_com_colunas_duplicadas(self):
+        # Colunas repetidas fazem df["x"] retornar DataFrame, não Series.
+        df = pd.DataFrame(
+            [["A", "A", 1, 1, 1], ["A", "A", 2, 2, 2], ["A", "A", 3, 3, 3],
+             ["B", "B", 1, 1, 1], ["B", "B", 2, 2, 2], ["B", "B", 3, 3, 3]],
+            columns=["empresa", "empresa", "x", "x", "y"],
+        )
+        resultado = correlacao_permutacao(df, "x", "y", 99)
+        self.assertEqual(resultado["n"], 6)
+        self.assertAlmostEqual(resultado["rho"], 1.0)
+
     def test_sinal_exato(self):
         r=teste_sinal_exato([1,2,3,-1,np.nan])
         self.assertEqual((r["n"],r["positivos"],r["negativos"]),(4,3,1))
