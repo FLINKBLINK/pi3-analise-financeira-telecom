@@ -1,7 +1,7 @@
 import unittest
 import numpy as np
 import pandas as pd
-from analytics.inferencia import derivar_variaveis,correlacao_permutacao,teste_sinal_exato
+from analytics.inferencia import derivar_variaveis,correlacao_permutacao,teste_sinal_exato,_spearman
 
 class InferenciaTests(unittest.TestCase):
  def test_defasagem_nao_cruza_empresas(self):
@@ -13,13 +13,15 @@ class InferenciaTests(unittest.TestCase):
   self.assertTrue(np.isnan(o.iloc[2].crescimento_receita_futuro))
   self.assertAlmostEqual(o.iloc[0].crescimento_receita_futuro,.2)
   self.assertAlmostEqual(o.iloc[3].crescimento_receita_futuro,.1)
- def test_permutacao_reprodutivel(self):
+ def test_permutacao_reprodutivel_sem_scipy(self):
   d=pd.DataFrame({"empresa":["A"]*6+["B"]*6,"x":list(range(6))*2,"y":list(range(6))*2})
   a=correlacao_permutacao(d,"x","y",199); b=correlacao_permutacao(d,"x","y",199)
   self.assertEqual(a,b); self.assertAlmostEqual(a["rho"],1.)
+ def test_spearman_com_empates(self):
+  self.assertAlmostEqual(_spearman([1,1,2,3],[4,4,3,2]),-1.)
  def test_sinal_exato(self):
   r=teste_sinal_exato(pd.Series([1,2,3,-1,np.nan]))
   self.assertEqual((r["n"],r["positivos"],r["negativos"]),(4,3,1))
-  self.assertEqual(r["p_valor"],1.)
+  self.assertAlmostEqual(r["p_valor"],0.625)
 
 if __name__=="__main__": unittest.main()
