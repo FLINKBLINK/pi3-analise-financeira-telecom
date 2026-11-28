@@ -33,18 +33,26 @@ def derivar_variaveis(df):
     d["excesso_fco_lucro"]=d.fluxo_caixa_operacional-d.lucro_liquido
     return d.replace([np.inf,-np.inf],np.nan)
 
+def _spearman(x,y):
+    """Correlação de Spearman sem depender do SciPy."""
+    rx=pd.Series(x).rank(method="average").to_numpy(dtype=float)
+    ry=pd.Series(y).rank(method="average").to_numpy(dtype=float)
+    if len(rx)<2 or np.std(rx)==0 or np.std(ry)==0:
+        return np.nan
+    return float(np.corrcoef(rx,ry)[0,1])
+
 def correlacao_permutacao(df,x,y,n_permutations=N_PERMUTATIONS,seed=SEED):
     s=df[["empresa",x,y]].dropna()
     s=s[np.isfinite(s[x])&np.isfinite(s[y])]
     n=len(s)
     if n<5 or s.empresa.nunique()<2: return {"n":n,"rho":np.nan,"p_valor":np.nan}
-    obs=float(s[x].corr(s[y],method="spearman"))
+    obs=_spearman(s[x].to_numpy(),s[y].to_numpy())
     groups=[g[y].to_numpy() for _,g in s.groupby("empresa",sort=True)]
-    xp=np.concatenate([g[x].to_numpy() for _,g in s.groupby("empresa",sort=True)])
+    xp=s[x].to_numpy()
     rng=np.random.default_rng(seed); extreme=0
     for _ in range(n_permutations):
         yp=np.concatenate([rng.permutation(g) for g in groups])
-        stat=pd.Series(xp).corr(pd.Series(yp),method="spearman")
+        stat=_spearman(xp,yp)
         extreme += abs(stat)>=abs(obs)-1e-12
     return {"n":n,"rho":obs,"p_valor":(extreme+1)/(n_permutations+1)}
 
