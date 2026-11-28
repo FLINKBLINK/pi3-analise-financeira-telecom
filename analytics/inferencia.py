@@ -10,7 +10,8 @@ N_PERMUTATIONS = 9999
 
 def preparar_variaveis(df):
     """Garante os indicadores usados nos testes, calculando-os da camada financeira."""
-    base = df.copy()
+    # Evita que df["coluna"] retorne um DataFrame quando há rótulos repetidos.
+    base = df.loc[:, ~df.columns.duplicated(keep="first")].copy()
     # Algumas versões/views do banco podem entregar somente as contas financeiras.
     derivadas = {
         "margem_liquida": ("lucro_liquido", "receita_liquida"),
@@ -50,6 +51,8 @@ def _spearman(x, y):
 
 def correlacao_permutacao(df, x, y, n_permutations=N_PERMUTATIONS, seed=SEED):
     """Spearman com permutação de y dentro de cada empresa."""
+    # Protege também chamadas diretas que não passaram por preparar_variaveis().
+    df = df.loc[:, ~df.columns.duplicated(keep="first")].copy()
     required = ["empresa", x, y]
     missing = [c for c in required if c not in df.columns]
     if missing:
