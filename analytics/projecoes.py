@@ -24,13 +24,18 @@ def corrigir_ipca(df, ano_base=2025, ipca=None, colunas=None):
     anos = sorted(taxas)
     fatores = {}
     for ano in anos:
-        if ano > ano_base:
-            continue
         fator = 1.0
-        for posterior in range(ano + 1, ano_base + 1):
-            if posterior not in taxas:
-                raise ValueError(f"IPCA ausente para {posterior}.")
-            fator *= 1 + taxas[posterior]
+        if ano < ano_base:
+            for posterior in range(ano + 1, ano_base + 1):
+                if posterior not in taxas:
+                    raise ValueError(f"IPCA ausente para {posterior}.")
+                fator *= 1 + taxas[posterior]
+        elif ano > ano_base:
+            # Converte valores posteriores de volta ao poder de compra do ano-base.
+            for posterior in range(ano_base + 1, ano + 1):
+                if posterior not in taxas:
+                    raise ValueError(f"IPCA ausente para {posterior}.")
+                fator /= 1 + taxas[posterior]
         fatores[ano] = fator
     out = df.copy()
     out["fator_ipca"] = out.ano.astype(int).map(fatores)
