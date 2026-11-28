@@ -8,6 +8,17 @@ import pandas as pd
 SEED = 20261128
 N_PERMUTATIONS = 9999
 
+def _spearman(x, y):
+    """Correlação de Spearman simples, preservada para compatibilidade e testes."""
+    sx = pd.to_numeric(pd.Series(x), errors="coerce")
+    sy = pd.to_numeric(pd.Series(y), errors="coerce")
+    pares = pd.concat([sx, sy], axis=1).dropna()
+    if len(pares) < 2:
+        return np.nan
+    rx = pares.iloc[:, 0].rank(method="average").to_numpy(dtype=float)
+    ry = pares.iloc[:, 1].rank(method="average").to_numpy(dtype=float)
+    return _correlacao_pearson(rx, ry)
+
 def preparar_variaveis(df):
     """Garante os indicadores usados nos testes, calculando-os da camada financeira."""
     # Evita que df["coluna"] retorne um DataFrame quando há rótulos repetidos.
