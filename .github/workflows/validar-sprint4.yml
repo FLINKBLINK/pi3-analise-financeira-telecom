@@ -16,5 +16,7 @@ jobs:
           python-version: "3.12"
       - name: Instalar dependências analíticas
         run: python -m pip install --upgrade pip pandas numpy
+      - name: Validar sintaxe do dashboard e das análises
+        run: python -m compileall -q dashboard analytics
       - name: Executar testes analíticos e inferenciais
         run: python -m unittest discover -s tests -p "test_*.py" -v
