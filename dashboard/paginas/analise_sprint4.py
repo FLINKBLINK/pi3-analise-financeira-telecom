@@ -91,20 +91,25 @@ st.dataframe(
 )
 st.info(diag["limite"])
 
-st.subheader("3. Escopo de projeções e inflação")
+st.subheader("3. Como esta análise se conecta às demais etapas da Sprint 4")
 st.markdown(
     """
-    **Projeções:** com seis exercícios anuais por companhia, uma série temporal
-    robusta, sazonalidade e intervalos de previsão calibrados não podem ser
-    estimados com segurança. Um ajuste linear sobre seis pontos seria uma
-    extrapolação muito sensível a um único exercício, não uma previsão validada.
-    Por isso, não exibimos números de 2026 como se fossem previsões confiáveis.
-
-    **Inflação:** os valores permanecem nominais, como nas páginas anteriores.
-    A correção pelo IPCA exigiria incorporar uma série macroeconômica externa,
-    o que alteraria a restrição de utilizar exatamente a base atual. Não
-    aplicamos correção monetária nem simulamos valores reais.
+    - **Testes das hipóteses:** a página *Testes das hipóteses* apresenta Spearman
+      intraempresa com permutação estratificada para H1 e H2 e o teste exato dos
+      sinais para H3.
+    - **Valores reais:** a página *Projeções e valores reais* permite converter
+      receita, EBITDA e lucro para reais de dezembro do ano-base selecionado,
+      usando a série de IPCA incluída no projeto.
+    - **Cenários até 2028:** na mesma página estão as tendências lineares
+      indicativas de receita, EBITDA e lucro, com intervalos aproximados de
+      predição e cenários de sensibilidade.
     """
+)
+st.info(
+    "As correlações desta página são exploratórias e descritivas. O recorte "
+    "conjunto pode refletir diferenças estruturais entre empresas; o recorte "
+    "intraempresa reduz essa mistura, mas não elimina a dependência temporal. "
+    "Nenhuma correlação demonstra causalidade."
 )
 st.caption(
     "Fonte: CVM — DFP consolidadas, mesma base analítica das Sprints 2 e 3. "
