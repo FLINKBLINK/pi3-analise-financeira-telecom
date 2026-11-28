@@ -1,4 +1,4 @@
-name: Validar Sprint 4
+name: Validar análises financeiras
 
 on:
   push:
@@ -16,5 +16,5 @@ jobs:
           python-version: "3.12"
       - name: Instalar dependências analíticas
         run: python -m pip install --upgrade pip pandas numpy
-      - name: Executar testes da Sprint 4
-        run: python -m unittest discover -s tests -p "test_analise_exploratoria.py" -v
+      - name: Executar testes analíticos e inferenciais
+        run: python -m unittest discover -s tests -p "test_*.py" -v
