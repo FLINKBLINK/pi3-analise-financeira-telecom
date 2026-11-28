@@ -1,21 +1,34 @@
 # -*- coding: utf-8 -*-
 """Resultados inferenciais das hipóteses H1, H2 e H3."""
+import importlib.util
 import sys
 from pathlib import Path
+
 import pandas as pd
 import plotly.express as px
 import streamlit as st
 
 ROOT = Path(__file__).resolve().parents[2]
-# Streamlit Cloud pode manter a raiz do repositório no fim de sys.path.
-# Nesse caso, um pacote externo chamado "analytics" pode ganhar prioridade.
-# Coloca a raiz explicitamente na primeira posição antes do import local.
-root_str = str(ROOT)
-if root_str in sys.path:
-    sys.path.remove(root_str)
-sys.path.insert(0, root_str)
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 import dados as d
-from analytics.inferencia import executar_hipoteses
+
+# Carrega explicitamente o módulo do repositório. O nome genérico
+# "analytics" pode colidir com pacotes de terceiros instalados no Cloud.
+# A importação por caminho garante que a página use a implementação local
+# de H1–H3, independentemente da ordem de sys.path ou de sys.modules.
+CAMINHO_INFERENCIA = ROOT / "analytics" / "inferencia.py"
+SPEC_INFERENCIA = importlib.util.spec_from_file_location(
+    "_telecom_analytics_inferencia", CAMINHO_INFERENCIA
+)
+if SPEC_INFERENCIA is None or SPEC_INFERENCIA.loader is None:
+    raise ImportError(
+        f"Não foi possível carregar o módulo de inferência local: {CAMINHO_INFERENCIA}"
+    )
+MODULO_INFERENCIA = importlib.util.module_from_spec(SPEC_INFERENCIA)
+SPEC_INFERENCIA.loader.exec_module(MODULO_INFERENCIA)
+executar_hipoteses = MODULO_INFERENCIA.executar_hipoteses
 
 st.title("📐 Testes das hipóteses")
 st.markdown("Avaliação estatística das três hipóteses de pesquisa, usando exclusivamente as demonstrações consolidadas DFP já presentes no projeto.")
